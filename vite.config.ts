@@ -1,38 +1,27 @@
 import { defineConfig } from 'vite';
-import {runDi} from "./src/core/index"
+import {dimono} from "./src/core"
 import tailwindcss from '@tailwindcss/vite';
-
- const dijs = () => {
-    return {
-    name: 'Dijs', // Required: Must follow vite-plugin- prefix naming convention
-    
-    // Hook called when Vite config is resolved
-    configResolved(resolvedConfig: any) {
-      console.log('Vite project root:', resolvedConfig.root);
-    },
-
-    // Hook used to transform individual file contents
-    transform(code: string, id: string) {
-      // 'id' represents the file path currently being processed
-      if (id.endsWith('.di')) {
-        return {
-          code: runDi(code),
-           
-          map: null // provide source map if available
-        };
-      }
-    }
-}
- }
+import dts from 'vite-plugin-dts';
+import path from 'node:path';
+ 
 
 
 export default defineConfig({
   plugins: [
-    dijs(),
-    tailwindcss()
+    dimono(),
+    tailwindcss(),
+    dts({ 
+      insertTypesEntry: true,
+      exclude: ['src/test/**/*', 'src/**/*.test.ts', 'src/**/*.spec.ts']
+     })
   ],
    build: {
-    // This disables minification for your JavaScript code
-    minify: false
-  }
+    lib: {
+      // Defines the entry point for your shipping package
+      entry: path.resolve(import.meta.dirname, 'src/core/index.ts'),
+      name: 'dimono',
+      fileName: (format) => `dimono.${format}.js`,
+      formats: ['es', 'umd'] // Exports both modern ES modules and universally compatible UMD
+    },
+}
 });

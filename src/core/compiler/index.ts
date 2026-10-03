@@ -1,9 +1,11 @@
 import { compileTemplate } from './template/index.js'
 import { compileScript } from './script/index.js'
+import { CompilerError } from './errors.js'
 
 type CompileOptions = {
   isModule?: boolean
   name?: string
+  runtimeModule?: string
 }
 
 type NestedComponent = {
@@ -12,7 +14,17 @@ type NestedComponent = {
   name: string
 }
 
-export const compile = (component: string, { isModule = true, name = 'App' }: CompileOptions = {}): string => {
+export const compile = (component: string, { isModule = true, name = 'App', runtimeModule = 'dimono' }: CompileOptions = {}): string => {
+  if (typeof component !== 'string') {
+    throw new CompilerError('Component source must be a string', 'compile')
+  }
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
+    throw new CompilerError(`Invalid component name "${name}"`, 'compile')
+  }
+  if (typeof runtimeModule !== 'string' || !runtimeModule.trim()) {
+    throw new CompilerError('Runtime module path cannot be empty', 'compile')
+  }
+
   let nextComponent = component
   const nesteds = extractNestedComponents(
     nextComponent,
@@ -28,9 +40,17 @@ export const compile = (component: string, { isModule = true, name = 'App' }: Co
   const template = nextComponent.trim()
 
   const domOutput = compileTemplate(template)
-  const { output: scriptOutput, imports } = compileScript(content)
+  let scriptOutput: string
+  let imports: string[]
+  try {
+    ({ output: scriptOutput, imports } = compileScript(content))
+  } catch (error) {
+    if (error instanceof CompilerError) throw error
+    const message = error instanceof Error ? error.message : String(error)
+    throw new CompilerError(`Script compilation failed: ${message}`, 'script', { cause: error })
+  }
   if (isModule) {
-    const module: string = buildModule(domOutput, scriptOutput, imports, name, nesteds)
+    const module: string = buildModule(domOutput, scriptOutput, imports, name, nesteds, runtimeModule)
     return module
   }
   return buildFonction(name, scriptOutput, domOutput)
@@ -47,18 +67,17 @@ const buildFonction = (name: string, script: string, html: string): string => {
   `
 }
 
-const buildModule = (html: string, script: string, imports: string[], name: string, nesteds: NestedComponent[]): string => {
+const buildModule = (html: string, script: string, imports: string[], name: string, nesteds: NestedComponent[], runtimeModule: string): string => {
   const moduleImports = imports.join('\n')
-
   const module: string = `
-  import {newState} from '/src/core/reactivity.js'
-  import {els, render} from '/src/core/rendering.js'
+  import {newState, els, render} from "${runtimeModule}"
   ${moduleImports}
 
   ${nesteds.map(({ content, name: nestedName }) => {
     return compile(content, {
       isModule: false,
-      name: nestedName
+      name: nestedName,
+      runtimeModule
     })
   }).join('\n')}
 

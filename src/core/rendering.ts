@@ -96,60 +96,23 @@ export const els = (state: any) => {
     return t
   }
 
-  const div = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('div', props, children, state)
+  const element = (tag: string) => (props: Record<string, any> = {}, children: any = []) =>
+    createElement(tag, props, children, state)
 
-  const p = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('p', props, children, state)
-
-  const span = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('span', props, children, state)
-
-  const button = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('button', props, children, state)
-
-  const input = (props: Record<string, any> = {}) =>
-    createElement('input', props, [], state)
-
-  const ul = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('ul', props, children, state)
-
-  const li = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('li', props, children, state)
-
-  const section = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('section', props, children, state)
-
-  const h1 = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('h1', props, children, state)
-
-  const h2 = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('h2', props, children, state)
-
-  const h3 = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('h3', props, children, state)
-
-  const h4 = (props: Record<string, any> = {}, children: any = []) =>
-    createElement('h4', props, children, state)
-
-  const audio = (props: Record<string, any> = {}) =>
-    createElement('audio', props, [], state)
-
-  const video = (props: Record<string, any> = {}) =>
-    createElement('video', props, [], state)
-
-  const img = (props: Record<string, any> = {}) =>
-    createElement('img', props, [], state)
-
-  const br = () => document.createElement('br')
+  const br = (props: Record<string, any> = {}) => createElement('br', props, [], state)
 
   const Spacing = (num = 1) => {
     const children = Array.from({ length: num }).map(() => br())
-    return div({}, children)
+    return element('div')({}, children)
   }
 
   const If = (condition: () => boolean, children: any[]) => {
+    console.log("conditionnnnnnnnnnnnnnnnn", condition)
+    if (children.length === 0) {
+      throw new SyntaxError('an @If Macro must receive at least one child')
+    }
     const [child, ...fallbacks] = children
+    console.log("childdddddddddddddddddd", fallbacks)
     const fallback = document.createComment('fallback')
     let currentEl: Node = fallback
 
@@ -245,12 +208,18 @@ export const els = (state: any) => {
 
   const Render = (toRender: any) => toRender
 
-  const Suspense = (getData: () => Promise<any>, render: (state: any) => Node, name?: string) => {
+  const Suspense = async (
+    getData: () => Promise<any>,
+    render: (state: any) => Node | Node[] | Promise<Node | Node[]>,
+    name?: string
+  ) => {
     const res = state.newReactive({ data: null, type: 'loading', error: null })
+    
     const _fetch = () => {
       res.setProp((r: any) => {
         r.type = 'loading'
-      })
+      });
+      console.log(getData);
       getData().then((result) => {
         res.setProp((r: any) => {
           r.data = result
@@ -268,7 +237,7 @@ export const els = (state: any) => {
       suspenses[name] = _fetch
     }
     _fetch()
-    return render(res)
+    return await render(res)
   }
 
   const observeLifecycle = (
@@ -293,23 +262,8 @@ export const els = (state: any) => {
     })
   }
 
-  return {
+  const api = {
     text,
-    div,
-    span,
-    section,
-    ul,
-    li,
-    p,
-    input,
-    button,
-    h1,
-    h2,
-    h3,
-    h4,
-    audio,
-    video,
-    img,
     br,
     Spacing,
     If,
@@ -320,6 +274,15 @@ export const els = (state: any) => {
     Suspense,
     observeLifecycle
   }
+
+  return new Proxy(api, {
+    get(target, property, receiver) {
+      if (typeof property !== 'string' || property in target) {
+        return Reflect.get(target, property, receiver)
+      }
+      return element(property)
+    }
+  }) as typeof api & Record<string, any>
 }
 
 let config: Record<string, any> = [] as any

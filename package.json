@@ -1,16 +1,31 @@
 {
-  "name": "core",
-  "private": true,
-  "version": "0.0.0",
+  "name": "dimono",
+  "private": false,
+  "version": "0.4.23",
   "type": "module",
+  "main": "./dist/dimono.umd.js",
+  "module": "./dist/dimono.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/dimono.es.js",
+      "require": "./dist/dimono.umd.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/node": "^26.6.3",
     "typescript": "~6.0.2",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "vite-plugin-dts": "^5.1.1"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
